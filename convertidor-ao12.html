@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>AO12 · Actualizador de Lista</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #f0f2f5;
+  --white: #ffffff;
+  --red: #cc1108;
+  --red-dk: #a50d06;
+  --green: #1a8a4a;
+  --green-lt: #e8f7ee;
+  --border: #e0e3e8;
+  --text: #1a1d23;
+  --muted: #6b7280;
+  --mono: 'DM Mono', monospace;
+  --sans: 'Familjen Grotesk', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 0 0 60px;
+}
+
+/* HEADER */
+.hdr {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.hdr-logo {
+  width: 42px; height: 42px;
+  background: var(--red);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.hdr-title { font-size: 1rem; font-weight: 700; line-height: 1.2; }
+.hdr-sub { font-size: .75rem; color: var(--muted); }
+
+/* MAIN CARD */
+.card {
+  background: var(--white);
+  border-radius: 16px;
+  margin: 16px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+.card-section {
+  padding: 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.card-section:last-child { border-bottom: none; }
+
+.step-label {
+  font-family: var(--mono);
+  font-size: .68rem;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .8px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.step-num {
+  width: 20px; height: 20px;
+  background: var(--red);
+  color: white;
+  border-radius: 50%;
+  font-size: .65rem;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.step-num.done { background: var(--green); }
+.step-num.grey { background: #ccc; }
+
+/* DROP ZONE */
+.dropzone {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 28px 16px;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  transition: all .2s;
+  background: #fafafa;
+}
+.dropzone:hover, .dropzone.drag { border-color: var(--red); background: #fff5f5; }
+.dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.dz-icon { font-size: 36px; margin-bottom: 8px; }
+.dz-title { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+.dz-sub { font-size: .8rem; color: var(--muted); }
+.dz-formats { margin-top: 10px; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.fmt { font-family: var(--mono); font-size: .65rem; background: var(--border); border-radius: 4px; padding: 2px 7px; color: var(--muted); }
+
+/* ESTADO */
+.status {
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: .85rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  display: none;
+}
+.status.loading { background: #eef3ff; color: #3b5bdb; display: flex; }
+.status.ok      { background: var(--green-lt); color: var(--green); display: flex; }
+.status.err     { background: #fff0f0; color: var(--red); display: flex; }
+.spin { animation: spin 1s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* STATS */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+.stat {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 12px 8px;
+  text-align: center;
+}
+.stat-val { font-family: var(--mono); font-size: 1.3rem; font-weight: 700; color: var(--red); }
+.stat-lbl { font-size: .68rem; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: .4px; }
+
+/* GOOGLE AUTH */
+.google-btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--sans);
+  font-size: .95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s;
+  color: var(--text);
+}
+.google-btn:hover { border-color: #4285f4; background: #f8f9ff; }
+.google-btn svg { width: 20px; height: 20px; flex-shrink: 0; }
+.google-btn.connected { border-color: var(--green); background: var(--green-lt); color: var(--green); }
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--green-lt);
+  border-radius: 10px;
+  border: 1px solid #b8e8cc;
+  display: none;
+}
+.user-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.user-name { font-size: .85rem; font-weight: 600; color: var(--green); }
+.user-email { font-size: .72rem; color: #4a9a6a; }
+.btn-logout {
+  margin-left: auto;
+  font-size: .72rem;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-family: var(--sans);
+}
+
+/* MAIN ACTION BUTTON */
+.btn-upload {
+  width: 100%;
+  padding: 16px;
+  border-radius: 14px;
+  border: none;
+  background: var(--red);
+  color: white;
+  font-family: var(--sans);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all .15s;
+  margin-top: 4px;
+}
+.btn-upload:hover:not(:disabled) { background: var(--red-dk); transform: translateY(-1px); }
+.btn-upload:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+.btn-upload.success { background: var(--green); }
+
+/* FOLDER CONFIG */
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.folder-input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: .75rem;
+  color: var(--text);
+  background: #fafafa;
+}
+.folder-input:focus { outline: none; border-color: var(--red); }
+
+/* LOG */
+.log {
+  background: #1a1d23;
+  border-radius: 10px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: .72rem;
+  color: #aab;
+  max-height: 120px;
+  overflow-y: auto;
+  line-height: 1.7;
+  margin-top: 10px;
+  display: none;
+}
+.log.visible { display: block; }
+.log .ok { color: #4af0a0; }
+.log .err { color: #f04a6a; }
+.log .info { color: #7a9cdf; }
+
+/* BOTTOM DOWNLOAD */
+.btn-dl {
+  width: 100%;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--white);
+  font-family: var(--sans);
+  font-size: .95rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text);
+  margin-top: 8px;
+  transition: all .15s;
+}
+.btn-dl:hover:not(:disabled) { border-color: var(--text); }
+.btn-dl:disabled { opacity: .35; cursor: not-allowed; }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-logo">📋</div>
+  <div>
+    <div class="hdr-title">Actualizador de Lista</div>
+    <div class="hdr-sub">Depósito AO12 · Precios</div>
+  </div>
+</div>
+
+<div class="card">
+
+  <!-- PASO 1: Archivo -->
+  <div class="card-section">
+    <div class="step-label">
+      <span class="step-num" id="sn1">1</span>
+      Seleccioná el archivo XLS
+    </div>
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept=".xls,.xlsx,.csv">
+      <div class="dz-icon">📂</div>
+      <div class="dz-title">Tocá para seleccionar</div>
+      <div class="dz-sub">El archivo de lista de precios</div>
+      <div class="dz-formats">
+        <span class="fmt">.xls</span>
+        <span class="fmt">.xlsx</span>
+        <span class="fmt">.csv</span>
+      </div>
+    </div>
+    <div class="status" id="parseStatus">
+      <span id="parseIcon">⚙</span>
+      <span id="parseTxt">Procesando...</span>
+    </div>
+    <div class="stats hidden" id="statsBox">
+      <div class="stat"><div class="stat-val" id="stTotal">0</div><div class="stat-lbl">Productos</div></div>
+      <div class="stat"><div class="stat-val" id="stLineas">0</div><div class="stat-lbl">Líneas</div></div>
+      <div class="stat"><div class="stat-val" id="stFecha">—</div><div class="stat-lbl">Fecha</div></div>
+    </div>
+  </div>
+
+  <!-- PASO 2: Google -->
+  <div class="card-section">
+    <div class="step-label">
+      <span class="step-num grey" id="sn2">2</span>
+      Conectá con Google Drive
+    </div>
+    <button class="google-btn" id="btnGoogle" onclick="iniciarLogin()">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
+        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+      </svg>
+      Iniciar sesión con Google
+    </button>
+    <div class="user-info" id="userInfo">
+      <img class="user-avatar" id="userAvatar" src="" alt="">
+      <div>
+        <div class="user-name" id="userName"></div>
+        <div class="user-email" id="userEmail"></div>
+      </div>
+      <button class="btn-logout" onclick="cerrarSesion()">Salir</button>
+    </div>
+  </div>
+
+  <!-- PASO 3: Subir -->
+  <div class="card-section">
+    <div class="step-label">
+      <span class="step-num grey" id="sn3">3</span>
+      Subir lista a Drive
+    </div>
+    <button class="btn-upload" id="btnSubir" onclick="subirDrive()" disabled>
+      ☁️ Subir lista actualizada
+    </button>
+    <button class="btn-dl" id="btnDl" onclick="descargarJSON()" disabled>
+      ⬇ Descargar JSON (solo PC)
+    </button>
+    <div class="log" id="logBox"></div>
+  </div>
+
+</div>
+
+<!-- ════════════════════════════════════════════ -->
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────
+const CLIENT_ID   = '928299689061-hql250r74hbgkgi3fckvflvsf4md2qdj.apps.googleusercontent.com';
+const SCOPES      = 'https://www.googleapis.com/auth/drive.file';
+// ID de la carpeta de Drive donde se guarda el JSON (se setea al primera subida)
+// Podés crear una carpeta en Drive llamada "AO12-Precios" y pegar el ID acá
+const FOLDER_NAME = 'AO12-Precios';
+const FILE_NAME   = 'lista_precios.json';
+
+// ── STATE ─────────────────────────────────────────────────────────────────
+let parsedData   = null;
+let accessToken  = null;
+let tokenClient  = null;
+let userProfile  = null;
+
+// ── LOG ───────────────────────────────────────────────────────────────────
+function log(msg, type='info'){
+  const box = document.getElementById('logBox');
+  box.classList.add('visible');
+  const line = document.createElement('div');
+  line.className = type;
+  const t = new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  line.textContent = `[${t}] ${msg}`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── PARSE XLS ────────────────────────────────────────────────────────────
+document.getElementById('fileInput').addEventListener('change', e => {
+  if(e.target.files[0]) processFile(e.target.files[0]);
+});
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag');
+  if(e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+});
+
+function setParseStatus(type, txt){
+  const s = document.getElementById('parseStatus');
+  const icon = document.getElementById('parseIcon');
+  const t = document.getElementById('parseTxt');
+  s.className = 'status ' + type;
+  icon.textContent = type==='loading' ? '⚙' : type==='ok' ? '✓' : '✗';
+  if(type==='loading') icon.classList.add('spin'); else icon.classList.remove('spin');
+  t.textContent = txt;
+}
+
+async function processFile(file){
+  parsedData = null;
+  document.getElementById('statsBox').classList.add('hidden');
+  document.getElementById('btnDl').disabled = true;
+  setParseStatus('loading', 'Leyendo archivo...');
+
+  try {
+    let rows;
+    const ext = file.name.split('.').pop().toLowerCase();
+    if(ext === 'csv'){
+      const text = await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=e=>res(e.target.result); r.onerror=rej; r.readAsText(file,'latin1'); });
+      const wb = XLSX.read(text,{type:'string',FS:text.split('\n')[0].includes(';')?';':','});
+      rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null,raw:true});
+    } else {
+      const ab = await file.arrayBuffer();
+      const wb = XLSX.read(ab,{type:'array',codepage:1252});
+      rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null,raw:true});
+    }
+
+    const products = parseRows(rows);
+    if(!products.length) throw new Error('No se encontraron productos. ¿Es la lista de precios correcta?');
+
+    parsedData = products;
+    const lineas = [...new Set(products.map(p=>p.linea).filter(Boolean))];
+    const fecha = new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'});
+
+    document.getElementById('stTotal').textContent = products.length;
+    document.getElementById('stLineas').textContent = lineas.length;
+    document.getElementById('stFecha').textContent = fecha;
+    document.getElementById('statsBox').classList.remove('hidden');
+    document.getElementById('sn1').classList.add('done');
+    setParseStatus('ok', `${products.length} productos leídos correctamente`);
+    document.getElementById('btnDl').disabled = false;
+    checkSubirReady();
+    log(`Archivo leído: ${products.length} productos en ${lineas.length} líneas`, 'ok');
+  } catch(e){
+    setParseStatus('err', e.message);
+    log('Error: ' + e.message, 'err');
+  }
+}
+
+function parseRows(rows){
+  function toNum(v){
+    if(v===null||v===undefined) return null;
+    if(typeof v==='number') return v;
+    const s=String(v).replace(/\./g,'').replace(',','.').replace(/[^0-9.\-]/g,'');
+    const n=parseFloat(s); return isNaN(n)?null:n;
+  }
+  const products = [];
+  let linea='', sublinea='';
+  let i=0;
+  while(i<rows.length){
+    const row=rows[i]; if(!row||!row.length){i++;continue;}
+    const c0=row[0]!==null&&row[0]!==undefined?String(row[0]).trim():'';
+    const c1=row[1]!==null&&row[1]!==undefined?String(row[1]).trim():'';
+    if(c0.startsWith('Linea:')){linea=c0.replace('Linea:','').trim();i++;continue;}
+    if(c0.startsWith('Sublinea:')){sublinea=c0.replace('Sublinea:','').trim();i++;continue;}
+    const codeNum=parseFloat(String(c0).replace(',','.'));
+    if(isNaN(codeNum)||!c1||c1==='Descripcion'||c1==='Descripción'){i++;continue;}
+    let pb=null,pu=null,stock=null;
+    for(let j=i+1;j<Math.min(i+8,rows.length);j++){
+      const r=rows[j]; if(!r) continue;
+      const r0=r[0]!==null&&r[0]!==undefined?String(r[0]).trim():'';
+      const r3=r[3]!==null&&r[3]!==undefined?String(r[3]).trim():'';
+      if(r0==='Entre'){
+        const v5=toNum(r[5]),v6=toNum(r[6]);
+        if(v5&&v5>0) pb=v5;
+        if(v6&&v6>0) pu=Math.round(v6*100)/100;
+      }
+      if(r3.includes('Stk:')){
+        const sv=r3.replace('Stk:','').replace(',','.').trim();
+        const sn=parseFloat(sv); if(!isNaN(sn)) stock=sn;
+      }
+    }
+    if(pb!==null&&pb>0){
+      products.push({codigo:Math.round(codeNum),descripcion:c1,linea,sublinea,precio_bulto:pb,precio_unidad:pu,stock});
+    }
+    i++;
+  }
+  return products;
+}
+
+// ── GOOGLE AUTH ───────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  // Restore session if saved
+  const saved = localStorage.getItem('ao12_gtoken');
+  if(saved){
+    try {
+      const d = JSON.parse(saved);
+      if(d.exp > Date.now()){
+        accessToken = d.token;
+        userProfile = d.profile;
+        showUser(d.profile);
+        checkSubirReady();
+      }
+    } catch(e){}
+  }
+});
+
+function iniciarLogin(){
+  if(!window.google){
+    alert('Cargando Google... intentá de nuevo en un segundo.');
+    return;
+  }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPES,
+    callback: async (resp) => {
+      if(resp.error){ log('Error de autenticación: ' + resp.error, 'err'); return; }
+      accessToken = resp.access_token;
+      // Fetch user profile
+      try {
+        const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: 'Bearer ' + accessToken }
+        });
+        userProfile = await r.json();
+        showUser(userProfile);
+        // Save token (expires in ~1h)
+        localStorage.setItem('ao12_gtoken', JSON.stringify({
+          token: accessToken,
+          profile: userProfile,
+          exp: Date.now() + 55*60*1000
+        }));
+        document.getElementById('sn2').classList.add('done');
+        checkSubirReady();
+        log('Sesión iniciada como: ' + userProfile.email, 'ok');
+      } catch(e){ log('No se pudo obtener perfil', 'err'); }
+    }
+  });
+  tokenClient.requestAccessToken({prompt:'consent'});
+}
+
+function showUser(profile){
+  document.getElementById('btnGoogle').style.display = 'none';
+  const ui = document.getElementById('userInfo');
+  ui.style.display = 'flex';
+  document.getElementById('userAvatar').src = profile.picture || '';
+  document.getElementById('userName').textContent = profile.name || '';
+  document.getElementById('userEmail').textContent = profile.email || '';
+  document.getElementById('sn2').classList.add('done');
+}
+
+function cerrarSesion(){
+  accessToken = null; userProfile = null;
+  localStorage.removeItem('ao12_gtoken');
+  document.getElementById('btnGoogle').style.display = 'flex';
+  document.getElementById('userInfo').style.display = 'none';
+  document.getElementById('sn2').classList.remove('done');
+  document.getElementById('btnSubir').disabled = true;
+  log('Sesión cerrada', 'info');
+}
+
+function checkSubirReady(){
+  const ready = parsedData && accessToken;
+  document.getElementById('btnSubir').disabled = !ready;
+  if(ready) document.getElementById('sn3').classList.remove('grey');
+}
+
+// ── DRIVE UPLOAD ──────────────────────────────────────────────────────────
+async function subirDrive(){
+  if(!parsedData || !accessToken){ return; }
+  const btn = document.getElementById('btnSubir');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin">⚙</span> Subiendo...';
+  log('Buscando carpeta ' + FOLDER_NAME + ' en Drive...', 'info');
+
+  try {
+    const jsonStr = JSON.stringify(parsedData, null, 2);
+    const blob = new Blob([jsonStr], {type:'application/json'});
+
+    // 1. Buscar o crear la carpeta AO12-Precios
+    const folderId = await getOrCreateFolder();
+    log('Carpeta lista: ' + folderId, 'ok');
+
+    // 2. Buscar si ya existe el archivo
+    const existingId = await findFile(folderId);
+
+    let fileId;
+    if(existingId){
+      // 3a. Actualizar archivo existente
+      log('Actualizando archivo existente...', 'info');
+      fileId = await updateFile(existingId, blob);
+      log('Archivo actualizado: ' + FILE_NAME, 'ok');
+    } else {
+      // 3b. Crear archivo nuevo y hacerlo público
+      log('Creando archivo nuevo...', 'info');
+      fileId = await createFile(folderId, blob);
+      await makePublic(fileId);
+      // Guardar el fileId para el dashboard
+      localStorage.setItem('ao12_drive_file_id', fileId);
+      log('Archivo creado y publicado', 'ok');
+    }
+
+    // 4. Obtener URL pública
+    const publicUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;
+    localStorage.setItem('ao12_drive_file_id', fileId);
+
+    btn.innerHTML = '✅ ¡Lista actualizada!';
+    btn.className = 'btn-upload success';
+    log('¡Listo! Los vendedores ya pueden actualizar.', 'ok');
+    log('URL del JSON: ' + publicUrl, 'info');
+
+    // Mostrar resumen
+    setTimeout(()=>{
+      btn.innerHTML = '☁️ Subir lista actualizada';
+      btn.className = 'btn-upload';
+      btn.disabled = false;
+    }, 4000);
+
+  } catch(e){
+    log('Error: ' + e.message, 'err');
+    btn.innerHTML = '☁️ Subir lista actualizada';
+    btn.disabled = false;
+    console.error(e);
+  }
+}
+
+async function gFetch(url, opts={}){
+  opts.headers = opts.headers || {};
+  opts.headers['Authorization'] = 'Bearer ' + accessToken;
+  const r = await fetch(url, opts);
+  if(!r.ok){
+    const txt = await r.text();
+    throw new Error(`Google API ${r.status}: ${txt.slice(0,120)}`);
+  }
+  return r.json();
+}
+
+async function getOrCreateFolder(){
+  // Search for existing folder
+  const q = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const res = await gFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`);
+  if(res.files && res.files.length > 0) return res.files[0].id;
+  // Create folder
+  const meta = { name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' };
+  const created = await gFetch('https://www.googleapis.com/drive/v3/files', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(meta)
+  });
+  return created.id;
+}
+
+async function findFile(folderId){
+  const q = encodeURIComponent(`name='${FILE_NAME}' and '${folderId}' in parents and trashed=false`);
+  const res = await gFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`);
+  return (res.files && res.files.length > 0) ? res.files[0].id : null;
+}
+
+async function createFile(folderId, blob){
+  const meta = { name: FILE_NAME, parents: [folderId] };
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(meta)], {type:'application/json'}));
+  form.append('file', blob);
+  const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + accessToken },
+    body: form
+  });
+  if(!r.ok) throw new Error('Error al crear archivo: ' + r.status);
+  const d = await r.json();
+  return d.id;
+}
+
+async function updateFile(fileId, blob){
+  const r = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+    body: blob
+  });
+  if(!r.ok) throw new Error('Error al actualizar: ' + r.status);
+  const d = await r.json();
+  return d.id || fileId;
+}
+
+async function makePublic(fileId){
+  await gFetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ role:'reader', type:'anyone' })
+  });
+}
+
+// ── DESCARGA LOCAL ────────────────────────────────────────────────────────
+function descargarJSON(){
+  if(!parsedData) return;
+  const json = JSON.stringify(parsedData, null, 2);
+  const blob = new Blob([json], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = FILE_NAME; a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
